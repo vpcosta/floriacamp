@@ -37,7 +37,6 @@ import { Loader2 } from "lucide-react";
 
 const CHURCHES = [
   "Alto da Cruz",
-  "Arraial",
   "Catumbi",
   "Cajueiro 2",
   "Central",
@@ -76,7 +75,6 @@ export default function Cadastro() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [loadingCep, setLoadingCep] = useState(false);
-  const [hasInsurance, setHasInsurance] = useState(false);
   const [healthConditions, setHealthConditions] = useState<string[]>([]);
   const [showOtherCondition, setShowOtherCondition] = useState(false);
 
@@ -85,6 +83,7 @@ export default function Cadastro() {
     handleSubmit,
     watch,
     setValue,
+    setError,
     formState: { errors },
   } = useForm<ParticipantFormData>({
     resolver: zodResolver(participantSchema),
@@ -119,15 +118,39 @@ export default function Cadastro() {
       if (error) throw error;
 
       if (data) {
-        Object.keys(data).forEach((key) => {
-          if (key === "birth_date" && data[key]) {
-            // Converte YYYY-MM-DD para DD/MM/AAAA
-            setValue("birth_date", dateFromISO(data[key]));
-          } else {
-            setValue(key as any, data[key]);
-          }
+        // Preenche só os campos que existem no formulário e troca null por "".
+        // (null em campo de texto faz a validação do formulário falhar sem avisar,
+        // e o "Atualizar Inscrição" parecia não fazer nada)
+        const textFields = [
+          "full_name",
+          "cpf",
+          "phone",
+          "email",
+          "church",
+          "zipcode",
+          "street",
+          "number",
+          "neighborhood",
+          "city",
+          "state",
+          "emergency_name",
+          "emergency_relationship",
+          "emergency_phone",
+          "insurance_provider",
+          "insurance_card",
+          "blood_type",
+          "allergies",
+          "medications",
+          "dietary_restrictions",
+          "health_conditions_other",
+        ];
+        textFields.forEach((key) => {
+          setValue(key as any, (data as any)[key] ?? "");
         });
-        setHasInsurance(data.has_health_insurance);
+        if (data.birth_date) {
+          // Converte YYYY-MM-DD para DD/MM/AAAA
+          setValue("birth_date", dateFromISO(data.birth_date));
+        }
         if (data.health_conditions) {
           setHealthConditions(data.health_conditions);
           setShowOtherCondition(data.health_conditions.includes("other"));
@@ -165,6 +188,30 @@ export default function Cadastro() {
   };
 
   const onSubmit = async (data: ParticipantFormData) => {
+    // Plano de saúde e número do cartão são obrigatórios (quem não tem plano informa SUS)
+    const missingProvider = !data.insurance_provider?.trim();
+    const missingCard = !data.insurance_card?.trim();
+    if (missingProvider) {
+      setError("insurance_provider", {
+        type: "manual",
+        message: "Informe o plano de saúde (ou SUS)",
+      });
+    }
+    if (missingCard) {
+      setError("insurance_card", {
+        type: "manual",
+        message: "Informe o número do cartão",
+      });
+    }
+    if (missingProvider || missingCard) {
+      toast({
+        title: "Ficha médica incompleta",
+        description: "Informe o plano de saúde (ou SUS) e o número do cartão.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -185,7 +232,7 @@ export default function Cadastro() {
         emergency_name: data.emergency_name,
         emergency_relationship: data.emergency_relationship,
         emergency_phone: data.emergency_phone,
-        has_health_insurance: data.has_health_insurance,
+        has_health_insurance: true, // todo participante informa plano de saúde ou SUS
         insurance_provider: data.insurance_provider || null,
         insurance_card: data.insurance_card || null,
         blood_type: data.blood_type || null,
@@ -200,12 +247,20 @@ export default function Cadastro() {
       };
 
       if (participantId) {
-        const { error } = await supabase
+        const { data: updated, error } = await supabase
           .from("participants")
           .update(participantData)
-          .eq("id", participantId);
+          .eq("id", participantId)
+          .select("id");
 
         if (error) throw error;
+
+        // O Supabase não dá erro quando o RLS bloqueia: apenas 0 linhas são alteradas
+        if (!updated || updated.length === 0) {
+          throw new Error(
+            "Nenhuma linha foi atualizada. Verifique se você está logado como administrador com permissão de edição.",
+          );
+        }
 
         toast({
           title: "Inscrição atualizada!",
@@ -228,7 +283,8 @@ export default function Cadastro() {
         return;
       }
 
-      navigate("/cadastro?success=true");
+      // Volta para a tela anterior (lista do admin) em vez de ficar na tela de edição
+      navigate(-1);
       window.scrollTo(0, 0);
     } catch (error: any) {
       toast({
@@ -239,6 +295,18 @@ export default function Cadastro() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Mostra quais campos impediram o envio (antes a validação falhava sem avisar)
+  const onInvalid = (errs: Record<string, any>) => {
+    const details = Object.entries(errs)
+      .map(([field, err]) => `${field}: ${err?.message || "valor inválido"}`)
+      .join(" • ");
+    toast({
+      title: "Corrija os campos antes de salvar",
+      description: details,
+      variant: "destructive",
+    });
   };
 
   return (
@@ -253,7 +321,10 @@ export default function Cadastro() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+          <form
+            onSubmit={handleSubmit(onSubmit, onInvalid)}
+            className="space-y-8"
+          >
             {/* Dados Pessoais */}
             <div className="space-y-4">
               <h3 className="text-xl font-semibold text-secondary">
@@ -531,43 +602,43 @@ export default function Cadastro() {
               </h3>
               <div className="space-y-4">
                 {/* Plano de Saúde */}
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="checkbox"
-                    id="has_health_insurance"
-                    checked={hasInsurance}
-                    onChange={(e) => {
-                      setHasInsurance(e.target.checked);
-                      setValue("has_health_insurance", e.target.checked);
-                    }}
-                    className="h-4 w-4 rounded border-input"
-                  />
-                  <Label htmlFor="has_health_insurance">
-                    Possui plano de saúde
-                  </Label>
-                </div>
-
-                {hasInsurance && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pl-6">
+                <div className="space-y-2">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="insurance_provider">Convênio</Label>
+                      <Label htmlFor="insurance_provider">
+                        Plano de Saúde *
+                      </Label>
                       <Input
                         id="insurance_provider"
                         {...register("insurance_provider")}
-                        placeholder="Nome do convênio"
+                        placeholder="Nome do plano (ou SUS)"
                       />
+                      {errors.insurance_provider && (
+                        <p className="text-sm text-destructive">
+                          {errors.insurance_provider.message}
+                        </p>
+                      )}
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="insurance_card">Número da Carteira</Label>
+                      <Label htmlFor="insurance_card">Número do Cartão *</Label>
                       <Input
                         id="insurance_card"
                         {...register("insurance_card")}
-                        placeholder="Número da carteira"
+                        placeholder="Número do cartão"
                       />
+                      {errors.insurance_card && (
+                        <p className="text-sm text-destructive">
+                          {errors.insurance_card.message}
+                        </p>
+                      )}
                     </div>
                   </div>
-                )}
+                  <p className="text-sm text-muted-foreground">
+                    Se não tiver plano particular, adicione SUS e o número do
+                    cartão.
+                  </p>
+                </div>
 
                 {/* Tipo Sanguíneo */}
                 <div className="space-y-2">
@@ -682,7 +753,7 @@ export default function Cadastro() {
               <Button
                 type="submit"
                 size="lg"
-                className="w-full md:w-auto min-w-[200px] bg-primary hover:bg-blue-900"
+                className="w-full md:w-auto min-w-[200px]"
                 disabled={loading}
               >
                 {loading ? (

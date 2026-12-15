@@ -29,6 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useNavigate } from "react-router-dom";
+import { ExportButton } from "@/components/ExportButton";
 
 interface Visitor {
   id: string;
@@ -154,7 +155,7 @@ export default function ListaVisitantes() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-start sm:justify-between">
+      <div className="flex flex-col md:flex-row gap-3 sm:items-center justify-start sm:justify-between">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">
             Lista de Visitantes
@@ -164,7 +165,7 @@ export default function ListaVisitantes() {
           </p>
         </div>
 
-        <div>
+        <div className="flex w-full md:w-auto flex-col sm:flex-row gap-2">
           <Button
             className="flex w-full bg-primary hover:bg-blue-900 text-white"
             variant="outline"
@@ -172,6 +173,20 @@ export default function ListaVisitantes() {
           >
             Painel de Acampantes
           </Button>
+
+          {isSuperAdmin && (
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button
+                className="flex w-full bg-secondary hover:bg-yellow-600 text-white"
+                variant="outline"
+                onClick={() => navigate("/dashboard")}
+              >
+                Gráficos Indicativos
+              </Button>
+    
+              <ExportButton kind="visitors" className="flex w-full bg-emerald-500 text-white" />
+            </div>
+          )}
         </div>
       </div>
 

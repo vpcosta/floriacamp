@@ -45,7 +45,7 @@ export const Layout = ({ children, showAuth = false }: LayoutProps) => {
             <img src="/logo-header.png" alt="Logo FloriAcamp" width={70} />
           </div>
 
-          <h1 className="hidden md:block text-2xl font-bold text-secondary text-center flex-1">
+          <h1 className="hidden md:block text-2xl font-bold text-white text-center flex-1">
             Retiro Espiritual 2027
           </h1>
 

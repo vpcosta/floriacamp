@@ -44,6 +44,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ExportButton } from "@/components/ExportButton";
 
 interface Participant {
   id: string;
@@ -269,7 +270,7 @@ export default function Admin() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-start sm:justify-between">
+      <div className="flex flex-col md:flex-row gap-3 sm:items-center justify-start sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">
             {isTreasurer && "Tesouraria"}
@@ -283,7 +284,7 @@ export default function Admin() {
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="flex w-full md:w-auto flex-col sm:flex-row gap-2">
           <Button
             className="flex w-full bg-primary hover:bg-blue-900 text-white"
             variant="outline"
@@ -292,14 +293,18 @@ export default function Admin() {
             Painel de Visitantes
           </Button>
 
-          {(isTreasurer || isSuperAdmin) && (
-            <Button
-              className="flex w-full bg-secondary hover:bg-yellow-600 text-white"
-              variant="outline"
-              onClick={() => navigate("/dashboard")}
-            >
-              Gráficos Indicativos
-            </Button>
+          {isSuperAdmin && (
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button
+                className="flex w-full bg-secondary hover:bg-yellow-600 text-white"
+                variant="outline"
+                onClick={() => navigate("/dashboard")}
+              >
+                Gráficos Indicativos
+              </Button>
+              
+              <ExportButton kind="participants" className="flex w-full bg-emerald-500 text-white" />
+            </div>
           )}
         </div>
       </div>
